@@ -60,9 +60,9 @@ private class HealthIdeasApiCalloutBatchTest {
         ];
     }
 
-    // Retrieves the most recent Log__c record created inside sendHealthIdeasRequest itself,
-    // which holds the real HTTP status/response detail (the batch-level log only gets the
-    // generic UI message that sendHealthIdeasRequest already sanitized before returning).
+    // --- Previous tests (commented out): the batch used to make the callout itself, so these
+    // --- scenarios are now covered in HealthIdeasCalloutQueueableTest.
+    /*
     private static Log__c getSendRequestLog() {
         return [
             SELECT Error_Message__c
@@ -73,9 +73,6 @@ private class HealthIdeasApiCalloutBatchTest {
         ];
     }
 
-    // Covers an HTTP 500 failure from the callout: confirms the batch-level log records
-    // STATUS_FAILED with 1 failed chunk and the generic UI message, while the deeper log
-    // created inside sendHealthIdeasRequest still holds the real "Internal Server Error" detail.
     @IsTest
     static void testExecuteHttpFailure() {
         Account acc = createAccount();
@@ -95,8 +92,6 @@ private class HealthIdeasApiCalloutBatchTest {
         System.assert(detailedLog.Error_Message__c.contains('Internal Server Error'));
     }
 
-    // Covers the callout returning HTTP 200 with unparseable JSON: confirms the batch-level
-    // log records STATUS_FAILED with 1 failed chunk and a populated stack trace.
     @IsTest
     static void testExecuteBadJson() {
         Account acc = createAccount();
@@ -112,10 +107,28 @@ private class HealthIdeasApiCalloutBatchTest {
         System.assertEquals(1, logRec.Failed_Chunks__c);
         System.assert(!String.isBlank(logRec.Stack_Trace__c));
     }
+    */
 
-    // Covers the callout returning HTTP 200 with an empty payload (no msp/hospitalization/
-    // pharmacare records): confirms the batch job completes successfully and exactly one
-    // Log__c record was created for it.
+    // The batch no longer calls out itself: it must enqueue HealthIdeasCalloutQueueable (attempt 1).
+    // Callout/retry/failure behaviour is covered in HealthIdeasCalloutQueueableTest.
+    @IsTest
+    static void testExecuteEnqueuesCalloutQueueable() {
+        Account acc = createAccount();
+        LogService.initializeAsyncStatus(acc.Id, 1, 'HealthIdeasApiCalloutBatch', 'execute');
+        Test.setMock(HttpCalloutMock.class, new HealthIdeasMock(200, 'OK', '{"msp":[],"hospitalizations":[],"pharmacare":[]}'));
+
+        Test.startTest();
+        Database.executeBatch(new HealthIdeasApiCalloutBatch(acc.Id, Date.today(), UserInfo.getUserName(), acc.Id), 1);
+        Test.stopTest();
+
+        System.assertEquals(1, [
+            SELECT COUNT() FROM AsyncApexJob
+            WHERE ApexClass.Name = 'HealthIdeasCalloutQueueable'
+        ]);
+    }
+
+    // Covers the batch completing for a valid account with an empty-payload mock: confirms the
+    // batch job completes and exactly one Log__c record exists for it.
     @IsTest
     static void testExecuteEmptyPayload() {
         Account acc = createAccount();
@@ -130,5 +143,32 @@ private class HealthIdeasApiCalloutBatchTest {
         System.assertNotEquals(null, batchJobId);
         System.assertEquals('Completed', job.Status);
         System.assertEquals(1, [SELECT COUNT() FROM Log__c WHERE JobId__c = :String.valueOf(acc.Id)]);
+    }
+
+    private class FakeBatchContext implements Database.BatchableContext {
+        public Id getJobId() { return null; }
+        public Id getChildJobId() { return null; }
+    }
+
+    // Empty scope: the chunk is marked failed with the "no account found" message.
+    @IsTest
+    static void testExecuteEmptyScope() {
+        Id rootId = '001000000000001AAA';
+        new HealthIdeasApiCalloutBatch(rootId, Date.today(), UserInfo.getUserName(), rootId)
+            .execute(new FakeBatchContext(), new List<Account>());
+
+        Log__c logRec = getLog(rootId);
+        System.assertEquals(TPL_Constants.STATUS_FAILED, logRec.Status__c);
+        System.assertEquals(TPL_Constants.ERROR_NO_ACCOUNT_FOUND_HEALTH_IDEAS, logRec.Error_Message__c);
+    }
+
+    // Unexpected exception inside execute (null asOfDate) is caught and the chunk is marked failed.
+    @IsTest
+    static void testExecuteExceptionMarksChunkFailed() {
+        Id rootId = '001000000000001AAA';
+        new HealthIdeasApiCalloutBatch(rootId, null, UserInfo.getUserName(), rootId)
+            .execute(new FakeBatchContext(), new List<Account>{ new Account(Id = rootId) });
+
+        System.assertEquals(TPL_Constants.STATUS_FAILED, getLog(rootId).Status__c);
     }
 }
