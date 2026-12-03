@@ -72,6 +72,10 @@
         <apexClass>HealthIdeasApiCalloutBatch</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+     <classAccesses>
+        <apexClass>HealthIdeasCalloutQueueable</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <classAccesses>
         <apexClass>HealthIdeasApiIntegration</apexClass>
         <enabled>true</enabled>
