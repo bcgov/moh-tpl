@@ -1,7 +1,7 @@
 /**
  * Purpose:
  * Performs ONE HealthIdeas callout attempt per transaction. If the attempt fails with a retryable
- * error (timeout, 408, 500, 503) and attempts remain, it enqueues itself with attemptNumber + 1 so
+ * error (timeout, 408, 500) and attempts remain, it enqueues itself with attemptNumber + 1 so
  * each attempt gets its own 120-second cumulative callout limit. On success it parses the payload
  * and starts the MSP / Pharmacare queueable chain (previously done in HealthIdeasApiCalloutBatch.execute).
  */

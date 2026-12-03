@@ -59,56 +59,7 @@ private class HealthIdeasApiCalloutBatchTest {
             LIMIT 1
         ];
     }
-
-    // --- Previous tests (commented out): the batch used to make the callout itself, so these
-    // --- scenarios are now covered in HealthIdeasCalloutQueueableTest.
-    /*
-    private static Log__c getSendRequestLog() {
-        return [
-            SELECT Error_Message__c
-            FROM Log__c
-            WHERE Method_Name__c = 'sendHealthIdeasRequest'
-            ORDER BY CreatedDate DESC
-            LIMIT 1
-        ];
-    }
-
-    @IsTest
-    static void testExecuteHttpFailure() {
-        Account acc = createAccount();
-        LogService.initializeAsyncStatus(acc.Id, 1, 'HealthIdeasApiCalloutBatch', 'execute');
-        Test.setMock(HttpCalloutMock.class, new HealthIdeasMock(500, 'Internal Server Error', '{"error":"failure"}'));
-
-        Test.startTest();
-        Database.executeBatch(new HealthIdeasApiCalloutBatch(acc.Id, Date.today(), UserInfo.getUserName(), acc.Id), 1);
-        Test.stopTest();
-
-        Log__c logRec = getLog(acc.Id);
-        System.assertEquals(TPL_Constants.STATUS_FAILED, logRec.Status__c);
-        System.assertEquals(1, logRec.Failed_Chunks__c);
-        System.assertEquals(Label.TPL_HI_Callout_Failure_Message, logRec.Error_Message__c);
-
-        Log__c detailedLog = getSendRequestLog();
-        System.assert(detailedLog.Error_Message__c.contains('Internal Server Error'));
-    }
-
-    @IsTest
-    static void testExecuteBadJson() {
-        Account acc = createAccount();
-        LogService.initializeAsyncStatus(acc.Id, 1, 'HealthIdeasApiCalloutBatch', 'execute');
-        Test.setMock(HttpCalloutMock.class, new HealthIdeasMock(200, 'OK', '{bad json'));
-
-        Test.startTest();
-        Database.executeBatch(new HealthIdeasApiCalloutBatch(acc.Id, Date.today(), UserInfo.getUserName(), acc.Id), 1);
-        Test.stopTest();
-
-        Log__c logRec = getLog(acc.Id);
-        System.assertEquals(TPL_Constants.STATUS_FAILED, logRec.Status__c);
-        System.assertEquals(1, logRec.Failed_Chunks__c);
-        System.assert(!String.isBlank(logRec.Stack_Trace__c));
-    }
-    */
-
+    
     // The batch no longer calls out itself: it must enqueue HealthIdeasCalloutQueueable (attempt 1).
     // Callout/retry/failure behaviour is covered in HealthIdeasCalloutQueueableTest.
     @IsTest

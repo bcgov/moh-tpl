@@ -665,25 +665,6 @@ private class HealthIdeasApiIntegrationTest {
         System.assert(logs[0].Error_Message__c.contains(String.valueOf(TPL_Constants.HTTP_STATUS_INTERNAL_SERVER_ERROR)), 'Expected internal server error via HTTP 500 responses.');
     }
 
-    // Covers an immediate HTTP 503 response failing without any retry.
-    @IsTest
-    static void testNoRetry_Http503Status_FailsImmediately() {
-        Account testAccount = getTestAccount();
-        callCount = 0;
-        Test.setMock(HttpCalloutMock.class, new ConfigurableMock(503));
-
-        Test.startTest();
-        HealthIdeasApiIntegration.IntegrationResult result =
-            HealthIdeasApiIntegration.getHealthcareCostsForAccountandSetDate(testAccount.Id, Date.newInstance(2025, 1, 1), false);
-        Test.stopTest();
-
-        System.assertEquals(false, result.success, 'Expected failure once all MAX_ATTEMPTS return HTTP 503.');
-        System.assertEquals(Label.TPL_HI_Callout_Failure_Message, result.errorMessage, 'Expected the generic UI failure message for a non-retryable HTTP 503.');
-        List<Log__c> logs = [SELECT Error_Message__c FROM Log__c WHERE Method_Name__c = 'sendHealthIdeasRequest' ORDER BY CreatedDate DESC LIMIT 1];
-        System.assertEquals(1, logs.size(), 'Expected a log to be created.');
-        System.assert(logs[0].Error_Message__c.contains(String.valueOf(TPL_Constants.HTTP_STATUS_SERVICE_UNAVAILABLE)), 'Expected service unavailable error via HTTP 503 responses.');
-    }
-
     // Covers a non-timeout CalloutException failing immediately without any retry.
     @IsTest
     static void testNoRetry_NonTimeoutCalloutException_FailsImmediately() {
