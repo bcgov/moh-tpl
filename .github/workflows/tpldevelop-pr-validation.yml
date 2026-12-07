@@ -34,6 +34,83 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
+      # Resolves only the keys listed in sfdx-project.json "replacements" (no hardcoded names).
+      # Secrets/variables are visible to this step only; later steps get two file paths.
+      - name: Load environment configuration
+        env:
+          ENV_CONFIG_VARS: ${{ toJSON(vars) }}
+          ENV_CONFIG_SECRETS: ${{ toJSON(secrets) }}
+        run: |
+          set -euo pipefail
+          ENV_FILE="$RUNNER_TEMP/env-config.sh"
+          INCLUDE_FILE="$RUNNER_TEMP/sgd-include.txt"
+          ( umask 077; : > "$ENV_FILE" )
+          : > "$INCLUDE_FILE"
+
+          # Nothing to do when sfdx-project.json has no env-based replacements
+          if [ "$(jq '[.replacements[]? | select(.replaceWithEnv)] | length' sfdx-project.json)" = "0" ]; then
+            echo "No replaceWithEnv entries in sfdx-project.json."
+            exit 0
+          fi
+
+          # Guard: each placeholder must still be in source (a real value was not committed)
+          bad=0
+          while IFS=$'\t' read -r file placeholder; do
+            if [ ! -f "$file" ] || ! grep -qF -- "$placeholder" "$file"; then
+              echo "::error::Placeholder '$placeholder' missing in $file (was a real value retrieved/committed?)"
+              bad=1
+            fi
+            echo "$file" >> "$INCLUDE_FILE"
+          done < <(jq -r '.replacements[]? | select(.replaceWithEnv) | [.filename, .stringToReplace] | @tsv' sfdx-project.json)
+          [ "$bad" = "0" ] || exit 1
+          sort -u -o "$INCLUDE_FILE" "$INCLUDE_FILE"
+
+          # Resolve every key listed in sfdx-project.json (secrets first, then variables)
+          missing=""
+          for key in $(jq -r '.replacements[]? | select(.replaceWithEnv) | .replaceWithEnv' sfdx-project.json | sort -u); do
+            [[ "$key" =~ ^[A-Z][A-Z0-9_]*$ ]] || { echo "::error::Invalid replaceWithEnv name '$key'"; exit 1; }
+            case "$key" in
+              GITHUB_*|RUNNER_*|ACTIONS_*|INPUT_*|SF_*|SFDX_*|NODE_*|NPM_*|LD_*|DYLD_*|BASH*|PYTHON*|PATH|HOME|SHELL|ENV|IFS|CI|TMPDIR|USER|PWD|COMMIT_HASH|ENV_CONFIG_FILE|SGD_INCLUDE_FILE)
+                echo "::error::'$key' is a reserved name and cannot be used for replacements"; exit 1 ;;
+            esac
+
+            is_secret=1
+            value=$(printf '%s' "$ENV_CONFIG_SECRETS" | jq -r --arg k "$key" '.[$k] // empty')
+            if [ -z "$value" ]; then
+              is_secret=0
+              value=$(printf '%s' "$ENV_CONFIG_VARS" | jq -r --arg k "$key" '.[$k] // empty')
+            fi
+
+            if [ -z "$value" ]; then
+              optional=$(jq -r --arg k "$key" '[.replacements[] | select(.replaceWithEnv == $k) | (.allowUnsetEnvVariable // false)] | all' sfdx-project.json)
+              [ "$optional" = "true" ] || missing="$missing $key"
+              continue
+            fi
+
+            # GitHub masks per line, so mask each non-empty line of multi-line secrets
+            if [ "$is_secret" = "1" ]; then
+              while IFS= read -r line; do
+                [ -n "${line//[[:space:]]/}" ] && echo "::add-mask::$line"
+              done <<< "$value"
+            fi
+
+            # Metadata files are XML: escape & < > so the file stays well-formed
+            if [ "$(jq -r --arg k "$key" '[.replacements[] | select(.replaceWithEnv == $k) | (.filename | test("\.xml$"))] | any' sfdx-project.json)" = "true" ]; then
+              value=$(printf '%s' "$value" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')
+            fi
+            printf 'export %s=%q\n' "$key" "$value" >> "$ENV_FILE"
+          done
+
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub Environment secret/variable for:$missing. DevOps must add them to this environment."
+            exit 1
+          fi
+
+          # Values stay in the 0600 file (sourced only by check/deploy steps); only paths go to GITHUB_ENV
+          echo "ENV_CONFIG_FILE=$ENV_FILE" >> "$GITHUB_ENV"
+          echo "SGD_INCLUDE_FILE=$INCLUDE_FILE" >> "$GITHUB_ENV"
+          echo "Resolved $(wc -l < "$ENV_FILE") key(s); $(wc -l < "$INCLUDE_FILE") file(s) forced into the delta."
+
       - name: Install Salesforce CLI
         uses: ./.github/actions/install-sf-cli
 
