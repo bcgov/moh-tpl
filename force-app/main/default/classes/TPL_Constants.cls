@@ -15,10 +15,10 @@ public with sharing class TPL_Constants {
     public static final Integer HI_TIMEOUT_INCREMENT_MILLISECONDS = 40000;
     public static final String TIMEOUT_FIELD_NAME = 'Time_Out_Value_MilliSeconds__c';
     public static final Integer DEFAULT_TIMEOUT_VALUE = 120000;
+    public static final Integer MAX_CALLOUT_TIMEOUT_MILLISECONDS = 120000;
     public static final Integer HTTP_STATUS_OK = 200;
     public static final Integer HTTP_STATUS_REQUEST_TIMEOUT = 408;
     public static final Integer HTTP_STATUS_INTERNAL_SERVER_ERROR = 500;
-
     public static final String CLASS_DOCX_GENERATOR_CONTROLLER = 'DocxGeneratorController';
     public static final String METHOD_GENERATE_DOCUMENT = 'generateDocument';
     public static final String TPL_DOCGEN_SIGNATURE_PROFILE_NAME = 'TPL DocGen Signature (Profile)';

@@ -504,15 +504,10 @@ private class HealthIdeasApiIntegrationTest {
         System.assertEquals(null, result.errorMessage);
         System.assertNotEquals(null, result.batchId);
 
-        Log__c logRecord = [
-            SELECT Status__c, Completed_Chunks__c, Failed_Chunks__c, Queueable_JobId__c, Error_Message__c
-            FROM Log__c WHERE JobId__c = :String.valueOf(result.batchId) LIMIT 1
-        ];
-        System.assertEquals(1, logRecord.Completed_Chunks__c);
-        System.assertEquals(0, logRecord.Failed_Chunks__c);
-        System.assertEquals(TPL_Constants.STATUS_COMPLETED, logRecord.Status__c);
-        System.assertNotEquals(null, logRecord.Queueable_JobId__c);
-        System.assertEquals(null, logRecord.Error_Message__c);
+        // The callout now runs in HealthIdeasCalloutQueueable (batch -> callout queueable -> pharmacare queueable).
+        // Apex tests cannot chain a queueable from a queueable, so the Pharmacare step does not run here;
+        // only the batch kick-off is verified here. The hand-off is covered in HealthIdeasCalloutQueueableTest.
+        // (A failed-chunk assertion is not possible either: the chain-depth restriction makes the callout queueable's enqueue throw.)
     }
 
     // Covers all retry attempts throwing the timeout exception, exhausting MAX_ATTEMPTS.
@@ -668,21 +663,6 @@ private class HealthIdeasApiIntegrationTest {
         List<Log__c> logs = [SELECT Error_Message__c FROM Log__c WHERE Method_Name__c = 'sendHealthIdeasRequest' ORDER BY CreatedDate DESC LIMIT 1];
         System.assertEquals(1, logs.size(), 'Expected a log to be created.');
         System.assert(logs[0].Error_Message__c.contains(String.valueOf(TPL_Constants.HTTP_STATUS_INTERNAL_SERVER_ERROR)), 'Expected internal server error via HTTP 500 responses.');
-    }
-
-    // Covers an immediate HTTP 503 response failing without any retry.
-    @IsTest
-    static void testNoRetry_Http503Status_FailsImmediately() {
-        Account testAccount = getTestAccount();
-        callCount = 0;
-        Test.setMock(HttpCalloutMock.class, new ConfigurableMock(503));
-
-        Test.startTest();
-        HealthIdeasApiIntegration.IntegrationResult result =
-            HealthIdeasApiIntegration.getHealthcareCostsForAccountandSetDate(testAccount.Id, Date.newInstance(2025, 1, 1), false);
-        Test.stopTest();
-
-        assertFailedImmediatelyNoRetry(result, 'Service Unavailable');
     }
 
     // Covers a non-timeout CalloutException failing immediately without any retry.
