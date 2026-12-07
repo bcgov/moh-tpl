@@ -1,0 +1,13 @@
+<template>
+    <template if:true={showBanner}>
+        <div class="outage-banner" role="alert">
+            <lightning-icon
+                class="outage-banner__icon"
+                icon-name="utility:warning"
+                alternative-text="Warning"
+                size="small">
+            </lightning-icon>
+            <h2 class="outage-banner__message">{bannerOutageMsg}</h2>
+        </div>
+    </template>
+</template>
