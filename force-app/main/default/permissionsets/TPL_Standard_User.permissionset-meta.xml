@@ -112,6 +112,10 @@
         <apexClass>TPL_Constants</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>TPL_CustomSettingsController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <customMetadataTypeAccesses>
         <enabled>true</enabled>
         <name>Document_Generation_Configuration__mdt</name>
