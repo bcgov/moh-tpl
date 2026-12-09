@@ -24,7 +24,7 @@
     </values>
     <values>
         <field>Iss__c</field>
-        <value xsi:type="xsd:string">a00a8b81-980e-41ff-b4d8-aee7b9d72663</value>
+        <value xsi:type="xsd:string">HI_ISS</value>
     </values>
     <values>
         <field>Jti__c</field>
@@ -36,11 +36,11 @@
     </values>
     <values>
         <field>Scope__c</field>
-        <value xsi:type="xsd:string">api://827db024-00a3-4688-9d2f-cbeae0d85530/.default</value>
+        <value xsi:type="xsd:string">HI_SCOPE</value>
     </values>
     <values>
         <field>Sub__c</field>
-        <value xsi:type="xsd:string">a00a8b81-980e-41ff-b4d8-aee7b9d72663</value>
+        <value xsi:type="xsd:string">HI_SUB</value>
     </values>
     <values>
         <field>Token_End_Point__c</field>
