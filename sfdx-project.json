@@ -55,6 +55,24 @@
       "allowUnsetEnvVariable": false
     },
     {
+      "filename": "force-app/main/default/customMetadata/IDP_Jwt_Configuration.HealthIdeas.md-meta.xml",
+      "stringToReplace": "HI_SCOPE",
+      "replaceWithEnv": "HI_SCOPE",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_Jwt_Configuration.HealthIdeas.md-meta.xml",
+      "stringToReplace": "HI_SUB",
+      "replaceWithEnv": "HI_SUB",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_Jwt_Configuration.HealthIdeas.md-meta.xml",
+      "stringToReplace": "HI_ISS",
+      "replaceWithEnv": "HI_ISS",
+      "allowUnsetEnvVariable": false
+    },
+    {
       "filename": "force-app/main/default/namedCredentials/AIMS_PATIENT_ENCOUNTERS.namedCredential-meta.xml",
       "stringToReplace": "BCEHS_ENDPOINT",
       "replaceWithEnv": "BCEHS_ENDPOINT",
