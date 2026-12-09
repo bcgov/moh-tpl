@@ -26,6 +26,9 @@ public with sharing class HealthIdeasApiIntegration {
         @AuraEnabled public Id batchId;
         @AuraEnabled public List<String> messages = new List<String>();
         public String responseBody;
+        // BCMOHAD-32921: true when a single attempt failed with a retryable error (timeout / 408 / 500)
+        // and the caller (HealthIdeasCalloutQueueable) should schedule another attempt.
+        public Boolean retryable = false;
     }
 
     /**
@@ -162,7 +165,7 @@ public with sharing class HealthIdeasApiIntegration {
                 return result;
             }
 
-            IntegrationResult calloutResult = sendHealthIdeasRequest(requesterUserName, acc, asOfDate, endDate);
+            IntegrationResult calloutResult = sendHealthIdeasRequest(requesterUserName, acc, asOfDate, endDate, null);
             if (!calloutResult.success) {
                 return calloutResult;
             }
@@ -392,21 +395,34 @@ public with sharing class HealthIdeasApiIntegration {
             }
         }
     }
-    
 
-/**
-* Makes the outbound call to HealthIdeas using the named credential and bearer token.
-* Retries automatically on timeout, up to TPL_Constants.MAX_ATTEMPTS.
-* Returns an IntegrationResult with success/responseBody on success,
-* or success=false/errorMessage populated on failure.
-*/
-    public static IntegrationResult sendHealthIdeasRequest(String requesterUserName, Account acc, Date asOfDate, Date endDate) {
+    /**
+    * Makes the outbound call to HealthIdeas using the named credential and bearer token.
+    * Two modes, selected by attemptNumber:
+    *  - attemptNumber == null (synchronous path, fetchHealthcareCosts): retries on timeout / 408 / 500 inside this
+    *    method, up to TPL_Constants.MAX_ATTEMPTS (original behaviour, one shared 120s callout budget).
+    *  - attemptNumber = 1..MAX_ATTEMPTS (HealthIdeasCalloutQueueable, BCMOHAD-32921): makes ONE attempt only, so each
+    *    attempt runs in its own transaction with its own 120s limit. A retryable failure on a non-final attempt returns
+    *    success=false, retryable=true (not logged) and the caller enqueues the next attempt. The timeout grows by
+    *    HI_TIMEOUT_INCREMENT_MILLISECONDS per attempt, capped at MAX_CALLOUT_TIMEOUT_MILLISECONDS.
+    * Returns an IntegrationResult with success/responseBody on success,
+    * or success=false/errorMessage populated on failure.
+    */
+    public static IntegrationResult sendHealthIdeasRequest(String requesterUserName, Account acc, Date asOfDate, Date endDate, Integer attemptNumber) {
         IntegrationResult result = new IntegrationResult();
         HttpResponse res;
+        Boolean singleAttempt = attemptNumber != null;
+        Integer attempt = singleAttempt && attemptNumber > 1 ? attemptNumber : 1;
 
         try {
 
             Integer timeValue = getTimeOutInteger(TPL_Constants.HI_BATCH_CONFIGURATION_RECORD_NAME, TPL_Constants.TIMEOUT_FIELD_NAME);
+            if (singleAttempt) {
+                timeValue = Math.min(
+                    timeValue + (attempt - 1) * TPL_Constants.HI_TIMEOUT_INCREMENT_MILLISECONDS,
+                    TPL_Constants.MAX_CALLOUT_TIMEOUT_MILLISECONDS
+                );
+            }
             HttpRequest req = new HttpRequest();
             req.setEndpoint('callout:HealthIdeas');
             req.setMethod('POST');
@@ -417,15 +433,14 @@ public with sharing class HealthIdeasApiIntegration {
                 'asOfDate' => String.valueOf(asOfDate),
                 'endDate' => String.valueOf(endDate)
             }));
-
-            Integer retryCount = TPL_Constants.MAX_ATTEMPTS;
+            // Sync mode: all attempts. Single-attempt mode: only the attempts left from this one (1 means final attempt).
+            Integer retryCount = singleAttempt ? TPL_Constants.MAX_ATTEMPTS - attempt + 1 : TPL_Constants.MAX_ATTEMPTS;
 
             // Retry mechanism for handling timeouts, up to MAX_ATTEMPTS.
             while (retryCount > 0) {
                 try {
                     req.setTimeout(timeValue);
                     res = new Http().send(req);
-
                     if (res.getStatusCode() == TPL_Constants.HTTP_STATUS_OK) {
                         result.success = true;
                         result.responseBody = res.getBody();
@@ -436,15 +451,26 @@ public with sharing class HealthIdeasApiIntegration {
                         LogService.buildAndInsertErrorLog( 'HealthIdeasApiIntegration', 'sendHealthIdeasRequest', errorMessage, '' , acc.Id);
                         return buildFailure(result,  Label.TPL_HI_Callout_Failure_Message);
                     }
+                    if (singleAttempt && retryCount > 1) {
+                        // Retryable status, attempts remain: let the Queueable schedule the next attempt.
+                        system.debug('Retryable status encountered. Attempts remain: ' + (retryCount - 1));
+                        result.retryable = true;
+                        return buildFailure(result, Label.TPL_HI_Callout_Failure_Message);
+                    }
                     retryCount--;
                 } catch (Exception e) {
                     if (!e.getMessage().contains(TPL_Constants.TIMEOUT_ERROR_MESSAGE) || retryCount == 1) {
                         LogService.buildAndInsertErrorLog('HealthIdeasApiIntegration', 'sendHealthIdeasRequest', String.valueOf(e.getMessage()), String.valueOf(e.getStackTraceString()), acc.Id);
                         return buildFailure(result, label.TPL_HI_Callout_Failure_Message);
                     }
+                    if (singleAttempt) {
+                        // Timeout, attempts remain: let the Queueable schedule the next attempt.
+                        result.retryable = true;
+                        return buildFailure(result, Label.TPL_HI_Callout_Failure_Message);
+                    }
                     timeValue += TPL_Constants.HI_TIMEOUT_INCREMENT_MILLISECONDS;
                     retryCount--;
-                } 
+                }
             }
             String errorMessage = res != null ? 'Status Code: ' + res.getStatusCode() + ', Status: ' + res.getStatus() + ', Response Body: ' + res.getBody() : '';
             LogService.buildAndInsertErrorLog('HealthIdeasApiIntegration', 'sendHealthIdeasRequest', errorMessage, '' , acc.Id);
@@ -457,7 +483,7 @@ public with sharing class HealthIdeasApiIntegration {
     }
 
 
-    /**
+/**
 * Builds Healthcare Cost records for MSP data.
 */
     public static List<Healthcare_Cost__c> buildMspHealthcareCostRecords(List<MspHccRecord> items, Id accountId, Id recordTypeId) {
