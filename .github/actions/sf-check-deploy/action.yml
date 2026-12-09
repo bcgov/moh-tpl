@@ -35,6 +35,9 @@ runs:
 
         cd "$sfdx_project_dir"
 
+        # Load environment configuration (replaceWithEnv values) for this step only
+        if [ -n "$ENV_CONFIG_FILE" ]; then set -a; . "$ENV_CONFIG_FILE"; set +a; fi
+
         # Short-circuit when the delta is empty. A manifest with no <members>
         # makes the CLI raise ComponentSetError ("No source-backed components
         # present in the package."), which is not a real failure for a

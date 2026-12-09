@@ -32,7 +32,7 @@
     </values>
     <values>
         <field>PEM__c</field>
-        <value xsi:type="xsd:string">PLACEHOLDER</value>
+        <value xsi:type="xsd:string">HI_PEM_KEY</value>
     </values>
     <values>
         <field>Scope__c</field>
@@ -52,10 +52,10 @@
     </values>
     <values>
         <field>X5t__c</field>
-        <value xsi:type="xsd:string">G4SC8ilXZU6Clxu2R3acIUOXzQ8=</value>
+        <value xsi:type="xsd:string">HI_X5T</value>
     </values>
     <values>
         <field>thumbprint__c</field>
-        <value xsi:type="xsd:string">1B8482F22957654E82971BB647769C214397CD0F</value>
+        <value xsi:type="xsd:string">HI_THUMBPRINT</value>
     </values>
 </CustomMetadata>
