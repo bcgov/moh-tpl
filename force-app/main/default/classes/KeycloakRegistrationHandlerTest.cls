@@ -348,8 +348,17 @@ public class KeycloakRegistrationHandlerTest {
         );
     }
 
+    // Permission set groups touched by a deploy/validation are "Outdated" and cannot be assigned until recalculated.
+    // Force recalculation inside the test so it does not depend on the org's async recalculation state.
+    private static void recalculatePermissionSetGroups() {
+        for (PermissionSetGroup g : [SELECT Id FROM PermissionSetGroup WHERE DeveloperName = 'TPL_Case_Analyst']) {
+            Test.calculatePermissionSetGroup(g.Id);
+        }
+    }
+
     @isTest
     static void testServiceCreateNewUserWithPermissionSetGroup() {
+        recalculatePermissionSetGroups();
         String unique = String.valueOf(System.currentTimeMillis());
         Auth.UserData data = caseAnalystData('newid' + unique, 'newuser@example.org', 'newfed' + unique);
 
@@ -368,6 +377,7 @@ public class KeycloakRegistrationHandlerTest {
 
     @isTest
     static void testServiceCreateUserMatchesExistingFederationId() {
+        recalculatePermissionSetGroups();
         String unique = String.valueOf(System.currentTimeMillis());
         User existing = newSysAdminUser('matchfed' + unique, 'match' + unique + '@tpltest.com');
         insert existing;
@@ -383,6 +393,7 @@ public class KeycloakRegistrationHandlerTest {
 
     @isTest
     static void testServiceCreateUserRethrowsOnFailure() {
+        recalculatePermissionSetGroups();
         String unique = String.valueOf(System.currentTimeMillis());
         Auth.UserData data = caseAnalystData('dupid' + unique, 'dup@example.org', 'dupfed' + unique);
         // Occupy the generated username with a different user so the insert fails
@@ -399,6 +410,7 @@ public class KeycloakRegistrationHandlerTest {
 
     @isTest
     static void testServiceUpdateUserReplacesPermissionSetGroup() {
+        recalculatePermissionSetGroups();
         String unique = String.valueOf(System.currentTimeMillis());
         User existing = newSysAdminUser('updfed' + unique, 'upd' + unique + '@tpltest.com');
         insert existing;
@@ -422,6 +434,7 @@ public class KeycloakRegistrationHandlerTest {
 
     @isTest
     static void testServiceUpdateUserRethrowsOnFailure() {
+        recalculatePermissionSetGroups();
         String unique = String.valueOf(System.currentTimeMillis());
         User existing = newSysAdminUser('badfed' + unique, 'bad' + unique + '@tpltest.com');
         insert existing;
@@ -438,6 +451,7 @@ public class KeycloakRegistrationHandlerTest {
 
     @isTest
     static void testServiceMassCreateAndUpdateUsers() {
+        recalculatePermissionSetGroups();
         String unique = String.valueOf(System.currentTimeMillis());
         User existing = newSysAdminUser('massfed' + unique, 'mass' + unique + '@tpltest.com');
         insert existing;
