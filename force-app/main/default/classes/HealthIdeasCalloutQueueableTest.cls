@@ -112,7 +112,7 @@ private class HealthIdeasCalloutQueueableTest {
         Log__c logRec = getLog(acc.Id);
         System.assertEquals(TPL_Constants.STATUS_FAILED, logRec.Status__c);
         System.assertEquals(1, logRec.Failed_Chunks__c);
-        System.assertEquals(Label.TPL_HI_Callout_Failure_Message, logRec.Error_Message__c);
+        System.assertEquals(Label.TPL_HI_Service_Unavailable_Message, logRec.Error_Message__c);
         System.assertEquals(1, integrationErrorLogCount(), 'Final failure detail must be logged');
     }
 
@@ -213,7 +213,7 @@ private class HealthIdeasCalloutQueueableTest {
 
         System.assertEquals(false, result.success);
         System.assertEquals(false, result.retryable);
-        System.assertEquals(Label.TPL_HI_Callout_Failure_Message, result.errorMessage);
+        System.assertEquals(Label.TPL_HI_Service_Unavailable_Message, result.errorMessage);
         System.assertEquals(1, calloutCount);
         System.assertEquals(1, integrationErrorLogCount());
     }
