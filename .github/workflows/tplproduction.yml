@@ -33,6 +33,44 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
+      # Loads the values for the replaceWithEnv keys in sfdx-project.json
+      - name: Load environment configuration
+        env:
+          ENV_CONFIG_VARS: ${{ toJSON(vars) }}
+          ENV_CONFIG_SECRETS: ${{ toJSON(secrets) }}
+        run: |
+          set -euo pipefail
+          env_file="$RUNNER_TEMP/env-config.sh"
+          include_file="$RUNNER_TEMP/sgd-include.txt"
+          ( umask 077; : > "$env_file" )
+          : > "$include_file"
+          missing=""
+
+          while IFS=$'\t' read -r file placeholder key; do
+            grep -qF -- "$placeholder" "$file" || { echo "::error::$placeholder not found in $file, was a real value committed?"; exit 1; }
+            case "$key" in PATH|HOME|SF_*|GITHUB_*|RUNNER_*|NODE_*|LD_*) echo "::error::$key is a reserved name"; exit 1 ;; esac
+            echo "$file" >> "$include_file"
+
+            # secrets first, then variables
+            value=$(jq -r --arg k "$key" '.[$k] // empty' <<< "$ENV_CONFIG_SECRETS")
+            if [ -n "$value" ]; then
+              while IFS= read -r line; do [ -z "${line// }" ] || echo "::add-mask::$line"; done <<< "$value"
+            else
+              value=$(jq -r --arg k "$key" '.[$k] // empty' <<< "$ENV_CONFIG_VARS")
+            fi
+            [ -n "$value" ] || { missing="$missing $key"; continue; }
+
+            # the metadata files are xml
+            value=$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$value")
+            printf 'export %s=%q\n' "$key" "$value" >> "$env_file"
+          done < <(jq -r '.replacements[]? | [.filename, .stringToReplace, .replaceWithEnv] | @tsv' sfdx-project.json)
+
+          [ -z "$missing" ] || { echo "::error::Not set in this GitHub Environment:$missing"; exit 1; }
+
+          sort -u -o "$include_file" "$include_file"
+          echo "ENV_CONFIG_FILE=$env_file" >> "$GITHUB_ENV"
+          echo "SGD_INCLUDE_FILE=$include_file" >> "$GITHUB_ENV"
+
       - name: Install Salesforce CLI
         uses: ./.github/actions/install-sf-cli
 
@@ -124,6 +162,44 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: true
+
+      # Loads the values for the replaceWithEnv keys in sfdx-project.json
+      - name: Load environment configuration
+        env:
+          ENV_CONFIG_VARS: ${{ toJSON(vars) }}
+          ENV_CONFIG_SECRETS: ${{ toJSON(secrets) }}
+        run: |
+          set -euo pipefail
+          env_file="$RUNNER_TEMP/env-config.sh"
+          include_file="$RUNNER_TEMP/sgd-include.txt"
+          ( umask 077; : > "$env_file" )
+          : > "$include_file"
+          missing=""
+
+          while IFS=$'\t' read -r file placeholder key; do
+            grep -qF -- "$placeholder" "$file" || { echo "::error::$placeholder not found in $file, was a real value committed?"; exit 1; }
+            case "$key" in PATH|HOME|SF_*|GITHUB_*|RUNNER_*|NODE_*|LD_*) echo "::error::$key is a reserved name"; exit 1 ;; esac
+            echo "$file" >> "$include_file"
+
+            # secrets first, then variables
+            value=$(jq -r --arg k "$key" '.[$k] // empty' <<< "$ENV_CONFIG_SECRETS")
+            if [ -n "$value" ]; then
+              while IFS= read -r line; do [ -z "${line// }" ] || echo "::add-mask::$line"; done <<< "$value"
+            else
+              value=$(jq -r --arg k "$key" '.[$k] // empty' <<< "$ENV_CONFIG_VARS")
+            fi
+            [ -n "$value" ] || { missing="$missing $key"; continue; }
+
+            # the metadata files are xml
+            value=$(sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g' <<< "$value")
+            printf 'export %s=%q\n' "$key" "$value" >> "$env_file"
+          done < <(jq -r '.replacements[]? | [.filename, .stringToReplace, .replaceWithEnv] | @tsv' sfdx-project.json)
+
+          [ -z "$missing" ] || { echo "::error::Not set in this GitHub Environment:$missing"; exit 1; }
+
+          sort -u -o "$include_file" "$include_file"
+          echo "ENV_CONFIG_FILE=$env_file" >> "$GITHUB_ENV"
+          echo "SGD_INCLUDE_FILE=$include_file" >> "$GITHUB_ENV"
 
       - name: Install Salesforce CLI
         uses: ./.github/actions/install-sf-cli

@@ -1,3 +1,4 @@
+
 {
   "packageDirectories": [
     {
@@ -9,5 +10,79 @@
   "namespace": "",
   "sfdcLoginUrl": "https://login.salesforce.com",
   "sourceApiVersion": "66.0",
-  "defaultLwcLanguage": "javascript"
+  "defaultLwcLanguage": "javascript",
+  "replacements": [
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_ClientCredentials.PatientEncounters.md-meta.xml",
+      "stringToReplace": "BCEHS_ACCESS_TOKEN_URL",
+      "replaceWithEnv": "BCEHS_ACCESS_TOKEN_URL",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_ClientCredentials.PatientEncounters.md-meta.xml",
+      "stringToReplace": "BCEHS_CALLBACK_URL",
+      "replaceWithEnv": "BCEHS_CALLBACK_URL",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_ClientCredentials.PatientEncounters.md-meta.xml",
+      "stringToReplace": "BCEHS_CLIENT_ID",
+      "replaceWithEnv": "BCEHS_CLIENT_ID",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_ClientCredentials.PatientEncounters.md-meta.xml",
+      "stringToReplace": "BCEHS_CLIENT_SECRET",
+      "replaceWithEnv": "BCEHS_CLIENT_SECRET",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_Jwt_Configuration.HealthIdeas.md-meta.xml",
+      "stringToReplace": "HI_PEM_KEY",
+      "replaceWithEnv": "HI_PEM_KEY",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_Jwt_Configuration.HealthIdeas.md-meta.xml",
+      "stringToReplace": "HI_X5T",
+      "replaceWithEnv": "HI_X5T",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_Jwt_Configuration.HealthIdeas.md-meta.xml",
+      "stringToReplace": "HI_THUMBPRINT",
+      "replaceWithEnv": "HI_THUMBPRINT",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_Jwt_Configuration.HealthIdeas.md-meta.xml",
+      "stringToReplace": "HI_SCOPE",
+      "replaceWithEnv": "HI_SCOPE",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_Jwt_Configuration.HealthIdeas.md-meta.xml",
+      "stringToReplace": "HI_SUB",
+      "replaceWithEnv": "HI_SUB",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/customMetadata/IDP_Jwt_Configuration.HealthIdeas.md-meta.xml",
+      "stringToReplace": "HI_ISS",
+      "replaceWithEnv": "HI_ISS",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/namedCredentials/AIMS_PATIENT_ENCOUNTERS.namedCredential-meta.xml",
+      "stringToReplace": "BCEHS_ENDPOINT",
+      "replaceWithEnv": "BCEHS_ENDPOINT",
+      "allowUnsetEnvVariable": false
+    },
+    {
+      "filename": "force-app/main/default/namedCredentials/HealthIdeas.namedCredential-meta.xml",
+      "stringToReplace": "HEALTHIDEAS_ENDPOINT",
+      "replaceWithEnv": "HEALTHIDEAS_ENDPOINT",
+      "allowUnsetEnvVariable": false
+    }
+  ]
 }

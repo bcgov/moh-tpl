@@ -299,6 +299,12 @@
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
+                <componentName>tplAlertBannerOutage</componentName>
+                <identifier>c_tplAlertBannerOutage</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
                 <componentInstanceProperties>
                     <name>collapsed</name>
                     <value>false</value>
