@@ -51,72 +51,21 @@ implements Database.Batchable<SObject>, Database.AllowsCallouts {
             }
             
             Date currentEndDate =
-                HealthIdeasApiIntegration.getHealthIdeasChunkEndDate(asOfDate);
-            
-            HealthIdeasApiIntegration.IntegrationResult result = HealthIdeasApiIntegration.sendHealthIdeasRequest(
-                requesterUserName,
+                HealthIdeasApiIntegration.getHealthIdeasChunkEndDate(asOfDate);            
+            // BCMOHAD-32921: the callout (and its retries) now run in HealthIdeasCalloutQueueable, one attempt
+            // per transaction, so the retries no longer share this transaction's 120s cumulative callout limit.
+            // The payload parsing / MSP-Pharmacare hand-off below moved into that queueable.
+            System.enqueueJob(new HealthIdeasCalloutQueueable(
                 scope[0],
+                rootBatchJobId,
+                requesterUserName,
                 asOfDate,
-                currentEndDate
-            );
-
-            if (!result.success) {
-                LogService.markChunkFailed(
-                    rootBatchJobId,
-                    bc.getJobId(),
-                    result.errorMessage,
-                    null,
-                    'HealthIdeasApiCalloutBatch',
-                    'execute'
-                );
-                return;
-            }
-            
-            HealthIdeasApiIntegration.HealthIdeasBatchPayload payload =
-                HealthIdeasApiIntegration.parseHealthIdeasPayload(result.responseBody);
-            
-            Map<String, Id> recordTypeIds =
-                HealthIdeasApiIntegration.getHealthcareCostRecordTypeIds();
-            Boolean hasPayloadData =
-                payload != null &&
-                (
-                    (payload.msp != null && !payload.msp.isEmpty()) ||
-                    (payload.hospitalizations != null && !payload.hospitalizations.isEmpty()) ||
-                    (payload.pharmacare != null && !payload.pharmacare.isEmpty())
-                );
-            
-            if (hasPayloadData) {
-                System.enqueueJob(
-                    new HealthIdeasMspQueueable(
-                        accountId,
-                        payload.msp,
-                        recordTypeIds.get(TPL_Constants.HCC_MSP_RECORDTYPE_NAME),
-                        payload.hospitalizations,
-                        recordTypeIds.get(TPL_Constants.HCC_HOSP_RECORDTYPE_NAME),
-                        payload.pharmacare,
-                        recordTypeIds.get(TPL_Constants.HCC_PHARMA_RECORDTYPE_NAME),
-                        rootBatchJobId,
-                        null,
-                        requesterUserName,
-                        currentEndDate
-                    )
-                );
-            } else {
-                // If no payload data, still need to enqueue the next chunk to move the process forward
-                System.enqueueJob(
-                    new HealthIdeasPharmacareQueueable(
-                        accountId,
-                        null,
-                        recordTypeIds.get(TPL_Constants.HCC_PHARMA_RECORDTYPE_NAME),
-                        rootBatchJobId,
-                        null,
-                        requesterUserName,
-                        currentEndDate
-                    )
-                );
-            } 
-        } 
-             catch (Exception e) {
+                currentEndDate,
+                1
+            ));
+            return;
+        }
+        catch (Exception e) {
             string stackTrace = e.getStackTraceString();
             LogService.markChunkFailed(
                 rootBatchJobId,
@@ -127,10 +76,8 @@ implements Database.Batchable<SObject>, Database.AllowsCallouts {
                 'execute'
             ); 
         }
-    }
-    
+    }   
     public void finish(Database.BatchableContext bc) {
-
         LogService.logExtendedStatus(bc.getJobId(), rootBatchJobId);
     }
 }
